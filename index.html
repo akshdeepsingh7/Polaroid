@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en" class="text-[16px] antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polaroid Print Studio</title>
+    <meta name="description" content="Capture, edit, and print custom Polaroid-style photo sheets on A4.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='2' width='24' height='28' rx='3.5' fill='%23faf8f4' stroke='%23191816' stroke-width='2.5'/%3E%3Crect x='7.5' y='5.5' width='17' height='15.5' rx='1.5' fill='%23191816'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen bg-[#f3f0e9] text-[#191816] font-['Inter',-apple-system,BlinkMacSystemFont,'Segoe_UI',sans-serif] leading-normal">
+
+    <!-- Camera Modal -->
+    <div class="modal-overlay fixed inset-0 z-[1000] bg-[#191816]/45 backdrop-blur-lg flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200" id="cameraModal" role="dialog" aria-modal="true" aria-label="Camera">
+        <div class="camera-box w-full max-w-[440px] bg-white rounded-[20px] overflow-hidden shadow-2xl">
+            <div class="modal-head flex items-center justify-between px-4 sm:px-[18px] py-3 sm:py-[13px] border-b border-[#efebe3] bg-white gap-1.5">
+                <div class="modal-head-left flex items-center gap-2.5">
+                    <span class="cam-live-dot w-2 h-2 rounded-full bg-[#e05a47]"></span>
+                    <span class="modal-title hidden sm:inline text-[0.9rem] font-bold">Instant Camera</span>
+                </div>
+                <div class="head-actions flex items-center gap-1 sm:gap-1.5 ml-auto">
+                    <button class="tool-btn h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 gap-1 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="camTimerBtn" title="Self-timer: Off" aria-label="Toggle self-timer">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M10 2h4"/></svg>
+                        <span class="timer-badge hidden text-[0.68rem] font-bold" id="camTimerBadge">3s</span>
+                    </button>
+                    <button class="tool-btn active h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 gap-1 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="camGridBtn" title="Toggle rule-of-thirds grid" aria-label="Toggle grid">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+                    </button>
+                    <button class="icon-btn w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-[#f3f0e9] text-[#191816] cursor-pointer transition-colors hover:bg-[#e4dfd6]" id="closeCamBtn" aria-label="Close camera">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="cam-view relative w-full aspect-square bg-[#141312] overflow-hidden">
+                <video id="camVideo" class="w-full h-full object-cover transition-transform duration-200" autoplay playsinline muted></video>
+                <div class="cam-grid absolute inset-0 pointer-events-none" id="camGrid"></div>
+                <div class="cam-countdown hidden absolute inset-0 flex items-center justify-center text-[5rem] font-extrabold text-white bg-black/25 pointer-events-none drop-shadow-lg" id="camCountdown">3</div>
+                <div class="cam-err hidden absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#141312] text-[#888] p-6 text-center" id="camErr">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/><line x1="1" y1="1" x2="23" y2="23" stroke-width="2"/></svg>
+                    <p class="font-semibold text-[0.92rem] text-[#bbb]">Camera unavailable</p>
+                    <span class="text-[0.78rem]">Allow camera permission or upload photos instead</span>
+                </div>
+            </div>
+            <div class="cam-actions flex items-center justify-between px-7 py-4 bg-white">
+                <button class="flip-btn w-11 h-11 flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-full cursor-pointer bg-white text-[#191816] transition-colors hover:bg-[#f3f0e9]" id="flipBtn" title="Switch camera" aria-label="Switch camera">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                </button>
+                <button class="shutter w-[66px] h-[66px] rounded-full cursor-pointer relative bg-transparent flex items-center justify-center transition-transform duration-100 hover:scale-105 active:scale-95" id="shutterBtn" aria-label="Take photo">
+                    <span class="shutter-ring absolute w-[66px] h-[66px] rounded-full border-[3px] border-[#191816]"></span>
+                    <span class="shutter-dot absolute w-[52px] h-[52px] rounded-full bg-[#e05a47] transition-all duration-100"></span>
+                </button>
+                <div class="cam-shot-count w-11 h-8 flex items-center justify-center text-[0.78rem] font-bold text-[#76716a] bg-[#f3f0e9] rounded-full" id="camShotCount" title="Photos in tray">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editor Modal -->
+    <div class="modal-overlay fixed inset-0 z-[1000] bg-[#191816]/45 backdrop-blur-lg flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200" id="editorModal" role="dialog" aria-modal="true" aria-label="Edit Polaroid">
+        <div class="editor w-full max-w-[440px] md:max-w-[820px] bg-white rounded-[20px] overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+            <div class="modal-head flex items-center justify-between px-3 sm:px-[18px] py-2.5 sm:py-[13px] border-b border-[#efebe3] bg-white gap-1.5 flex-wrap">
+                <div class="modal-head-left flex items-center gap-2.5">
+                    <span class="modal-title hidden sm:inline text-[0.9rem] font-bold">Edit Polaroid</span>
+                    <div class="editor-nav inline-flex items-center gap-1">
+                        <button class="tool-btn h-[26px] min-w-[26px] px-[5px] inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-md cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="prevPhotoBtn" title="Previous photo" aria-label="Previous photo">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                        </button>
+                        <span class="editor-photo-idx text-[0.72rem] font-semibold text-[#a8a299] min-w-[44px] text-center" id="editorPhotoIdx"></span>
+                        <button class="tool-btn h-[26px] min-w-[26px] px-[5px] inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-md cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="nextPhotoBtn" title="Next photo" aria-label="Next photo">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="head-actions flex items-center gap-1 sm:gap-1.5 ml-auto">
+                    <button class="tool-btn h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="flipHBtn" title="Flip Horizontal" aria-label="Flip horizontal">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg>
+                    </button>
+                    <button class="tool-btn h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="rotateLeftBtn" title="Rotate 90° Left" aria-label="Rotate left">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                    </button>
+                    <button class="tool-btn h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="rotateBtn" title="Rotate 90° Right" aria-label="Rotate right">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                    </button>
+                    <button class="tool-btn h-7 sm:h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 inline-flex items-center justify-center border-[1.5px] border-[#e4dfd6] rounded-lg cursor-pointer bg-white text-[#76716a] text-[0.72rem] font-bold transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5] hover:text-[#191816]" id="editorDownloadBtn" title="Download this Polaroid" aria-label="Download this Polaroid">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </button>
+                    <button class="icon-btn w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-[#f3f0e9] text-[#191816] cursor-pointer transition-colors hover:bg-[#e4dfd6]" id="closeEditorBtn" aria-label="Close editor">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="editor-workspace grid grid-cols-1 md:grid-cols-[340px_1fr] flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
+                <div class="editor-stage dot-bg-sm bg-[#f3f0e9] border-b md:border-b-0 md:border-r border-[#efebe3] p-4 md:px-5 md:pt-6 md:pb-4 flex flex-col items-center justify-center gap-3">
+                    <div class="editor-polaroid w-[210px] md:w-[260px] bg-[#faf8f4] rounded-[2px] p-2 pb-0 md:p-3 md:pb-0 border border-[#e4dfd6] shadow-lg transition-colors duration-200" id="editorPolaroid">
+                        <div class="editor-img-wrap w-[192px] h-[192px] md:w-[234px] md:h-[234px] rounded-[1px] overflow-hidden bg-[#e5e0d7] relative select-none cursor-grab active:cursor-grabbing" id="editorImgWrap">
+                            <img id="editorImg" class="w-full h-full object-cover block pointer-events-none" src="" alt="Preview" draggable="false">
+                            <div class="ov-layer absolute inset-0 z-[1]" id="ovLayer"></div>
+                        </div>
+                        <div class="editor-cap pt-2.5 px-1 pb-4 text-center">
+                            <input type="text" id="captionInput" class="cap-field w-full border-none outline-none text-center font-['Caveat',cursive] text-[1.35rem] text-[#888] bg-transparent py-[3px] px-1 border-b-[1.5px] border-dashed border-transparent focus:border-black/20 placeholder:text-[#bdb7ac] transition-colors" placeholder="write a caption..." maxlength="40" spellcheck="false" autocomplete="off">
+                        </div>
+                    </div>
+                    <p class="stage-hint text-[0.7rem] text-[#a8a299] text-center">Drag photo to pan · Click overlays to edit</p>
+                </div>
+
+                <div class="editor-controls flex flex-col min-h-0 bg-white">
+                    <div class="editor-tabs flex gap-1 px-4 py-2.5 border-b border-[#efebe3] bg-[#faf8f4]" role="tablist">
+                        <button class="tab-btn active flex-1 rounded-lg py-[7px] px-2.5 text-[0.78rem] font-semibold text-[#76716a] cursor-pointer transition-all hover:text-[#191816] hover:bg-black/5" id="tabFilters" role="tab">Filters</button>
+                        <button class="tab-btn flex-1 rounded-lg py-[7px] px-2.5 text-[0.78rem] font-semibold text-[#76716a] cursor-pointer transition-all hover:text-[#191816] hover:bg-black/5" id="tabAdjust" role="tab">Adjust</button>
+                        <button class="tab-btn flex-1 rounded-lg py-[7px] px-2.5 text-[0.78rem] font-semibold text-[#76716a] cursor-pointer transition-all hover:text-[#191816] hover:bg-black/5" id="tabCrop" role="tab">Frame</button>
+                        <button class="tab-btn flex-1 rounded-lg py-[7px] px-2.5 text-[0.78rem] font-semibold text-[#76716a] cursor-pointer transition-all hover:text-[#191816] hover:bg-black/5" id="tabDecorate" role="tab">Decorate</button>
+                    </div>
+
+                    <div class="editor-scroll flex-1 overflow-y-visible md:overflow-y-auto overflow-x-hidden">
+                        <div class="tab-content p-[18px_20px]" id="filtersPanel">
+                            <div class="filter-strip grid grid-cols-3 gap-2" id="filterStrip"></div>
+                        </div>
+
+                        <div class="tab-content hidden p-[18px_20px]" id="adjustPanel">
+                            <div class="panel-header-row flex items-center justify-between mb-3">
+                                <span class="panel-sub text-[0.72rem] font-bold uppercase tracking-wider text-[#a8a299]">Tone &amp; Film</span>
+                                <button class="text-btn inline-flex items-center gap-1 text-[0.76rem] font-semibold text-[#76716a] px-2 py-1 rounded-[7px] cursor-pointer hover:text-[#191816] hover:bg-black/5 transition-all" id="resetAdjustBtn">Reset</button>
+                            </div>
+                            <div class="adj-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Brightness</span>
+                                <input type="range" id="brightnessSlider" min="-50" max="50" step="1" value="0">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="brightnessVal">0</span>
+                            </div>
+                            <div class="adj-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Contrast</span>
+                                <input type="range" id="contrastSlider" min="-50" max="50" step="1" value="0">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="contrastVal">0</span>
+                            </div>
+                            <div class="adj-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Saturation</span>
+                                <input type="range" id="saturationSlider" min="-50" max="50" step="1" value="0">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="saturationVal">0</span>
+                            </div>
+                            <div class="adj-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Vignette</span>
+                                <input type="range" id="vignetteSlider" min="0" max="60" step="1" value="25">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="vignetteVal">25</span>
+                            </div>
+                            <div class="adj-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Film Grain</span>
+                                <input type="range" id="grainSlider" min="0" max="40" step="1" value="0">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="grainVal">0</span>
+                            </div>
+                        </div>
+
+                        <div class="tab-content hidden p-[18px_20px]" id="cropPanel">
+                            <div class="crop-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Fit Style</span>
+                                <div class="fit-toggle inline-flex bg-[#f3f0e9] p-[3px] rounded-lg gap-0.5">
+                                    <button class="fit-btn active text-[#76716a] text-[0.72rem] font-semibold px-2.5 py-[5px] rounded-md cursor-pointer transition-all hover:text-[#191816]" id="btnFitCrop" data-val="crop">Crop Square</button>
+                                    <button class="fit-btn text-[#76716a] text-[0.72rem] font-semibold px-2.5 py-[5px] rounded-md cursor-pointer transition-all hover:text-[#191816]" id="btnFitFit" data-val="fit">Fit Full</button>
+                                </div>
+                            </div>
+                            <div class="crop-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Zoom</span>
+                                <input type="range" id="zoomSlider" min="1" max="3" step="0.05" value="1">
+                                <span class="adj-val w-[34px] text-right text-[0.74rem] font-semibold text-[#76716a] tabular-nums" id="zoomVal">1.0×</span>
+                            </div>
+                            <div class="crop-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Date Stamp</span>
+                                <button class="toggle-pill inline-flex items-center gap-1.5 py-1 pr-2.5 pl-[5px] rounded-full border-[1.5px] border-[#e4dfd6] bg-[#faf8f4] cursor-pointer text-[0.72rem] font-bold text-[#76716a] transition-all" id="dateStampBtn" aria-pressed="false">
+                                    <span class="toggle-knob w-3.5 h-3.5 rounded-full bg-[#a8a299] transition-all"></span>
+                                    <span class="toggle-txt">Off</span>
+                                </button>
+                            </div>
+                            <div class="crop-row flex items-center justify-between gap-3 mb-3.5">
+                                <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Caption Font</span>
+                                <div class="fit-toggle inline-flex bg-[#f3f0e9] p-[3px] rounded-lg gap-0.5" id="capFontSel">
+                                    <button class="fit-btn active text-[#76716a] text-[0.85rem] font-semibold px-2.5 py-[5px] rounded-md cursor-pointer transition-all hover:text-[#191816]" data-cf="Caveat" style="font-family:Caveat,cursive">Hand</button>
+                                    <button class="fit-btn text-[#76716a] text-[0.72rem] font-semibold px-2.5 py-[5px] rounded-md cursor-pointer transition-all hover:text-[#191816]" data-cf="Space Mono" style="font-family:'Space Mono',monospace">Mono</button>
+                                    <button class="fit-btn text-[#76716a] text-[0.72rem] font-semibold px-2.5 py-[5px] rounded-md cursor-pointer transition-all hover:text-[#191816]" data-cf="Inter" style="font-family:Inter,sans-serif">Clean</button>
+                                </div>
+                            </div>
+                            <div class="theme-section mt-4 pt-3.5 border-t border-[#efebe3]">
+                                <div class="panel-header-row flex items-center justify-between mb-3">
+                                    <span class="adj-label text-[0.72rem] font-bold text-[#76716a] uppercase tracking-[0.03em] w-[86px] shrink-0">Frame Paper</span>
+                                    <button class="text-btn inline-flex items-center gap-1 text-[0.76rem] font-semibold text-[#76716a] px-2 py-1 rounded-[7px] cursor-pointer hover:text-[#191816] hover:bg-black/5 transition-all" id="applyAllBtn" title="Apply current filter, frame paper, font & date stamp to all photos">Apply Style to All</button>
+                                </div>
+                                <div class="theme-options grid grid-cols-3 md:grid-cols-4 gap-2 mt-2.5" id="themeBar">
+                                    <button class="topt active flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="classic" style="--sw:#faf8f4;--swb:#ddd" title="Classic"><span>Classic</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="charcoal" style="--sw:#2c2c2c;--swb:#1e1e1e" title="Charcoal"><span>Charcoal</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="kraft" style="--sw:#e3cab0;--swb:#d1b79d" title="Kraft"><span>Kraft</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="blush" style="--sw:#fde2e4;--swb:#f8c8cc" title="Blush"><span>Blush</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="mint" style="--sw:#e8f5e9;--swb:#c8e6c9" title="Mint"><span>Mint</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="sky" style="--sw:#e3f2fd;--swb:#bbdefb" title="Sky"><span>Sky</span></button>
+                                    <button class="topt flex items-center gap-1.5 px-2 py-1.5 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.7rem] font-semibold text-[#76716a] transition-all hover:border-[#bbb] hover:text-[#191816]" data-t="midnight" style="--sw:#121212;--swb:#2a2a2a" title="Midnight"><span>Midnight</span></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-content hidden p-[18px_20px]" id="decoratePanel">
+                            <div class="ov-bar flex gap-2 mb-3.5">
+                                <button class="ov-btn flex-1 inline-flex items-center justify-center gap-1.5 py-[9px] px-3 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.78rem] font-semibold text-[#191816] transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5]" id="addTextBtn">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><line x1="14.5" y1="4" x2="14.5" y2="20"/><line x1="7" y1="20" x2="17" y2="20"/></svg>
+                                    Add Text
+                                </button>
+                                <button class="ov-btn flex-1 inline-flex items-center justify-center gap-1.5 py-[9px] px-3 rounded-lg border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.78rem] font-semibold text-[#191816] transition-all hover:bg-[#faf8f4] hover:border-[#c7c0b5]" id="addStickerBtn">😊 Stickers</button>
+                            </div>
+
+                            <div class="ov-tools hidden bg-[#faf8f4] border border-[#efebe3] rounded-xl p-3 mb-3.5 flex flex-col gap-2.5" id="ovTools">
+                                <div class="ov-tools-head flex items-center justify-between">
+                                    <span class="panel-sub text-[0.72rem] font-bold uppercase tracking-wider text-[#a8a299]" id="ovToolsLabel">Selected Text</span>
+                                    <button class="del-btn inline-flex items-center gap-1 py-1 px-[9px] rounded-md bg-[#d64545]/12 text-[#d64545] text-[0.7rem] font-bold cursor-pointer transition-colors hover:bg-[#d64545] hover:text-white" id="delOvBtn" title="Delete overlay">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                        Delete
+                                    </button>
+                                </div>
+                                <div class="ov-group flex items-center gap-2 flex-wrap" id="ovColorGrp">
+                                    <span class="ov-lbl w-[42px] text-[0.68rem] font-bold text-[#76716a] uppercase shrink-0">Color</span>
+                                    <div class="ov-colors flex gap-[5px] flex-wrap">
+                                        <button class="cdot active w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#ffffff" style="background:#fff;border-color:#ddd"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#1a1a1a" style="background:#1a1a1a"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#dd4444" style="background:#dd4444"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#f0c040" style="background:#f0c040"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#4a90d9" style="background:#4a90d9"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#e07cbf" style="background:#e07cbf"></button>
+                                        <button class="cdot w-5 h-5 rounded-full border-2 border-transparent cursor-pointer transition-transform hover:scale-115 shrink-0" data-c="#4ade80" style="background:#4ade80"></button>
+                                    </div>
+                                    <div class="cdot-picker-wrap w-5 h-5 rounded-full relative overflow-hidden cursor-pointer ring-1 ring-[#e4dfd6]" title="Custom color">
+                                        <input type="color" id="ovColorPicker" class="cdot-picker absolute -inset-[5px] w-[30px] h-[30px] border-none opacity-0 cursor-pointer" value="#ffffff">
+                                    </div>
+                                </div>
+                                <div class="ov-group flex items-center gap-2 flex-wrap" id="ovFontGrp">
+                                    <span class="ov-lbl w-[42px] text-[0.68rem] font-bold text-[#76716a] uppercase shrink-0">Font</span>
+                                    <div class="ov-fonts flex gap-1">
+                                        <button class="fn-btn active py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.72rem] font-semibold text-[#191816] transition-all" data-f="Inter" style="font-family:Inter">Sans</button>
+                                        <button class="fn-btn py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.85rem] font-semibold text-[#191816] transition-all" data-f="Caveat" style="font-family:Caveat">Script</button>
+                                        <button class="fn-btn py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.72rem] font-semibold text-[#191816] transition-all" data-f="Space Mono" style="font-family:'Space Mono'">Mono</button>
+                                    </div>
+                                </div>
+                                <div class="ov-group flex items-center gap-2 flex-wrap" id="ovSizeGrp">
+                                    <span class="ov-lbl w-[42px] text-[0.68rem] font-bold text-[#76716a] uppercase shrink-0">Size</span>
+                                    <div class="ov-sizes flex gap-1">
+                                        <button class="sz-btn py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.72rem] font-semibold text-[#191816] transition-all" data-s="s">S</button>
+                                        <button class="sz-btn active py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.72rem] font-semibold text-[#191816] transition-all" data-s="m">M</button>
+                                        <button class="sz-btn py-1 px-2.5 rounded-md border-[1.5px] border-[#e4dfd6] bg-white cursor-pointer text-[0.72rem] font-semibold text-[#191816] transition-all" data-s="l">L</button>
+                                    </div>
+                                    <input type="range" id="ovSizeSlider" min="2" max="25" step="0.5" class="ov-slider flex-1 min-w-[80px]">
+                                </div>
+                                <div class="ov-group flex items-center gap-2 flex-wrap" id="ovSlidersGrp">
+                                    <span class="ov-lbl w-[42px] text-[0.68rem] font-bold text-[#76716a] uppercase shrink-0">Tilt</span>
+                                    <input type="range" id="ovRotateSlider" min="-180" max="180" step="5" class="ov-slider flex-1 min-w-[80px]">
+                                </div>
+                            </div>
+
+                            <div class="emoji-picker-box bg-[#faf8f4] border border-[#efebe3] rounded-xl p-2 flex flex-col gap-2" id="stickerPanel">
+                                <div class="emoji-search-row flex gap-1.5 items-center">
+                                    <input type="search" id="emojiSearch" class="emoji-search flex-1 border-[1.5px] border-[#e4dfd6] bg-white rounded-lg py-1.5 px-2.5 text-[0.76rem] text-[#191816] outline-none focus:border-[#76716a] transition-colors" placeholder="Search emojis (e.g. heart, sun, cat)..." autocomplete="off">
+                                    <div class="custom-emoji-wrap" title="Type or paste any emoji">
+                                        <input type="text" id="customEmojiInput" class="custom-emoji-in w-16 border-[1.5px] border-[#e4dfd6] bg-white rounded-lg py-1.5 px-2 text-[0.76rem] text-center text-[#191816] outline-none focus:border-[#191816] transition-colors" placeholder="+ Any" maxlength="8" autocomplete="off">
+                                    </div>
+                                </div>
+                                <div class="emoji-cats flex gap-[3px] overflow-x-auto pb-0.5" id="emojiCats" role="tablist"></div>
+                                <div class="sticker-grid grid grid-cols-6 sm:grid-cols-8 gap-[3px] max-h-[196px] overflow-y-auto pr-0.5" id="stickerGrid"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="editor-foot px-5 py-3 border-t border-[#efebe3] bg-white">
+                        <button class="btn btn-dark w-full inline-flex items-center justify-center gap-1.5 py-[9px] px-[18px] text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-[#191816] text-white shadow-sm hover:bg-[#2e2c29] hover:-translate-y-px hover:shadow-md active:translate-y-0 transition-all" id="editorDone">Save &amp; Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div class="drop-zone hidden fixed inset-0 z-[900] bg-[#f3f0e9]/90 backdrop-blur-md flex items-center justify-center" id="dropZone">
+        <div class="drop-inner flex flex-col items-center gap-3 px-12 sm:px-[72px] py-10 sm:py-[52px] border-[2.5px] border-dashed border-[#76716a] rounded-3xl bg-white/70 text-[#191816]">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p class="text-base font-bold">Drop photos onto the studio table</p>
+        </div>
+    </div>
+
+    <div class="flash fixed inset-0 bg-white z-[2000] opacity-0 pointer-events-none transition-opacity duration-75 ease-out" id="flash"></div>
+    <div class="toast hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#191816] text-white px-5 py-2.5 rounded-full text-[0.8rem] font-semibold z-[3000] shadow-xl" id="toast"></div>
+
+    <!-- App Shell -->
+    <div class="app min-h-screen flex flex-col">
+        <header class="header sticky top-0 z-[100] bg-[#f3f0e9]/85 backdrop-blur-md border-b border-[#e4dfd6]">
+            <div class="header-inner max-w-[1120px] mx-auto px-3.5 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
+                <div class="brand flex items-center gap-2 sm:gap-[11px] min-w-0 flex-1 sm:flex-initial group">
+                    <div class="brand-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px] flex items-center justify-center shrink-0 drop-shadow-xs transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105" aria-hidden="true">
+                        <svg width="34" height="34" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="4" y="2.5" width="24" height="27" rx="3.5" fill="#FAF8F4" stroke="#191816" stroke-width="2.2"/>
+                            <rect x="7.5" y="6" width="17" height="15" rx="1.5" fill="#191816"/>
+                        </svg>
+                    </div>
+                    <div class="brand-text min-w-0 overflow-hidden">
+                        <h1 class="text-[0.92rem] sm:text-[1.12rem] font-extrabold tracking-tight leading-[1.15] truncate">Polaroid Studio</h1>
+                        <p class="subtitle hidden sm:block text-[0.68rem] text-[#a8a299] tracking-[0.14em] uppercase font-semibold mt-px">capture · edit · print</p>
+                    </div>
+                </div>
+
+                <div class="actions flex gap-1.5 sm:gap-2 items-center shrink-0">
+                    <button class="btn btn-dark inline-flex items-center justify-center gap-1.5 sm:gap-[7px] py-2 px-2.5 sm:py-[9px] sm:px-[18px] text-[0.76rem] sm:text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-[#191816] text-white shadow-sm hover:bg-[#2e2c29] hover:-translate-y-px hover:shadow-md active:translate-y-0 transition-all whitespace-nowrap" id="takePhotoBtn">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        Take Photo
+                    </button>
+                    <button class="btn btn-outline inline-flex items-center justify-center gap-1.5 sm:gap-[7px] py-2 px-2.5 sm:py-[9px] sm:px-[18px] text-[0.76rem] sm:text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-white text-[#191816] border-[1.5px] border-[#e4dfd6] hover:border-[#c7c0b5] hover:bg-[#faf8f4] hover:-translate-y-px hover:shadow-sm transition-all whitespace-nowrap" id="uploadBtn">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        Upload
+                    </button>
+                    <input type="file" id="fileInput" accept="image/*" multiple hidden>
+                </div>
+            </div>
+        </header>
+
+        <main class="main flex-1 flex flex-col max-w-[1120px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-5">
+            <!-- Empty State -->
+            <section class="empty max-w-[540px] w-full mx-auto my-auto text-center py-7 sm:py-8 px-6 sm:px-8 bg-white/72 border-[1.5px] border-dashed border-[#e4dfd6] rounded-3xl shadow-sm" id="emptyState">
+                <div class="empty-stack relative w-[136px] h-[152px] mx-auto mb-4">
+                    <div class="empty-card empty-card-back absolute inset-0 w-[122px] h-[146px] m-auto bg-[#f3efe7] rounded-[3px] p-2 pb-6 border border-[#e4dfd6] shadow-md rotate-[7deg] translate-x-3 -translate-y-1">
+                        <div class="empty-img w-full aspect-square bg-gradient-to-br from-[#ebe5db] to-[#dfd8cc] flex items-center justify-center text-[#b7b0a4] rounded-[1px]"></div>
+                        <div class="empty-bottom pt-1.5 text-center"></div>
+                    </div>
+                    <div class="empty-card empty-card-front absolute inset-0 w-[122px] h-[146px] m-auto bg-[#faf8f4] rounded-[3px] p-2 pb-6 border border-[#e4dfd6] shadow-md -rotate-4">
+                        <div class="empty-img w-full aspect-square bg-gradient-to-br from-[#ebe5db] to-[#dfd8cc] flex items-center justify-center text-[#b7b0a4] rounded-[1px]">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </div>
+                        <div class="empty-bottom pt-1.5 text-center"><span class="hw font-['Caveat',cursive] text-base text-[#a79f92]">your moment</span></div>
+                    </div>
+                </div>
+                <h3 class="text-xl font-extrabold tracking-tight mb-1">Develop your first print</h3>
+                <p class="text-[0.88rem] text-[#76716a] mb-4">Snap with your camera, upload photos, or drag &amp; drop images anywhere</p>
+                <div class="empty-cta-row flex gap-2.5 justify-center flex-wrap mb-4">
+                    <button class="btn btn-dark inline-flex items-center justify-center gap-[7px] py-[9px] px-[18px] text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-[#191816] text-white shadow-sm hover:bg-[#2e2c29] hover:-translate-y-px hover:shadow-md active:translate-y-0 transition-all whitespace-nowrap" id="emptyTakeBtn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        Open Camera
+                    </button>
+                    <button class="btn btn-outline inline-flex items-center justify-center gap-[7px] py-[9px] px-[18px] text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-white text-[#191816] border-[1.5px] border-[#e4dfd6] hover:border-[#c7c0b5] hover:bg-[#faf8f4] hover:-translate-y-px hover:shadow-sm transition-all whitespace-nowrap" id="emptyUploadBtn">Choose Files</button>
+                    <button class="btn btn-ghost inline-flex items-center justify-center gap-[7px] py-[9px] px-[18px] text-[0.84rem] font-semibold rounded-xl cursor-pointer bg-transparent text-[#76716a] border-[1.5px] border-transparent hover:text-[#191816] hover:bg-black/5 transition-all whitespace-nowrap" id="sampleBtn">Try Sample Photos</button>
+                </div>
+                <div class="shortcut-hint inline-flex items-center gap-1 text-[0.72rem] text-[#a8a299] flex-wrap justify-center">
+                    <kbd class="inline-block px-1.5 py-0.5 bg-white border border-[#e4dfd6] rounded-[5px] text-[0.66rem] font-semibold text-[#76716a] shadow-2xs">Ctrl</kbd><span>+</span><kbd class="inline-block px-1.5 py-0.5 bg-white border border-[#e4dfd6] rounded-[5px] text-[0.66rem] font-semibold text-[#76716a] shadow-2xs">Z</kbd> Undo <span class="sep mx-1">·</span> <kbd class="inline-block px-1.5 py-0.5 bg-white border border-[#e4dfd6] rounded-[5px] text-[0.66rem] font-semibold text-[#76716a] shadow-2xs">Ctrl</kbd><span>+</span><kbd class="inline-block px-1.5 py-0.5 bg-white border border-[#e4dfd6] rounded-[5px] text-[0.66rem] font-semibold text-[#76716a] shadow-2xs">P</kbd> Print <span class="sep mx-1">·</span> Right-click for quick menu
+                </div>
+            </section>
+
+            <!-- Studio Workspace -->
+            <div class="studio-workspace hidden flex flex-col gap-8" id="studioWorkspace">
+                <section class="gallery bg-white/65 border border-[#e4dfd6] rounded-[18px] p-3.5 sm:px-5 sm:pt-[18px] sm:pb-3.5 shadow-xs" id="gallerySection">
+                    <div class="bar flex items-center justify-between mb-3.5 flex-wrap gap-2.5">
+                        <div class="bar-left flex items-center gap-2.5 flex-wrap">
+                            <h2 class="text-[0.98rem] font-bold tracking-tight">Film Tray</h2>
+                            <span class="count min-w-6 h-[22px] px-[7px] bg-[#191816] text-white text-[0.7rem] font-bold rounded-full inline-flex items-center justify-center" id="photoCount">0</span>
+                        </div>
+                        <div class="bar-right flex items-center gap-1.5 flex-wrap">
+                            <button class="text-btn inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#76716a] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:text-[#191816] hover:bg-black/5 disabled:opacity-32 disabled:pointer-events-none transition-all" id="undoBtn" title="Undo (Ctrl+Z)" disabled>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Undo
+                            </button>
+                            <button class="text-btn inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#76716a] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:text-[#191816] hover:bg-black/5 disabled:opacity-32 disabled:pointer-events-none transition-all" id="redoBtn" title="Redo (Ctrl+Y)" disabled>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Redo
+                            </button>
+                            <button class="text-btn inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#76716a] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:text-[#191816] hover:bg-black/5 transition-all" id="shuffleBtn" title="Shuffle order">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg> Shuffle
+                            </button>
+                            <button class="text-btn text-red inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#d64545] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:bg-[#d64545]/8 transition-all" id="clearBtn">Clear all</button>
+                        </div>
+                    </div>
+                    <div class="strip flex gap-4 px-1.5 pt-2.5 pb-3.5 overflow-x-auto scroll-smooth" id="strip"></div>
+                    <p class="hint text-center text-[0.72rem] text-[#a8a299] mt-0.5">Click any Polaroid to edit · Drag to reorder · Right-click for options</p>
+                </section>
+
+                <section class="preview" id="previewSection">
+                    <div class="bar flex items-center justify-between mb-3.5 flex-wrap gap-2.5">
+                        <div class="bar-left flex items-center gap-2.5 flex-wrap">
+                            <h2 class="text-[0.98rem] font-bold tracking-tight">A4 Print Sheet</h2>
+                            <span class="page-info text-[0.76rem] text-[#76716a] font-semibold" id="pageInfo">1 page</span>
+                            <div class="lay-sel inline-flex bg-black/5 p-[3px] rounded-lg items-center gap-0.5" id="laySel" role="group" aria-label="Photos per page">
+                                <button class="lay-btn active text-[#76716a] text-[0.72rem] font-bold w-[26px] h-6 flex items-center justify-center rounded-md cursor-pointer transition-all hover:text-[#191816]" data-n="6" title="6 per page (70×85mm)">6</button>
+                                <button class="lay-btn text-[#76716a] text-[0.72rem] font-bold w-[26px] h-6 flex items-center justify-center rounded-md cursor-pointer transition-all hover:text-[#191816]" data-n="4" title="4 per page (85×103mm)">4</button>
+                                <button class="lay-btn text-[#76716a] text-[0.72rem] font-bold w-[26px] h-6 flex items-center justify-center rounded-md cursor-pointer transition-all hover:text-[#191816]" data-n="2" title="2 per page (120×145mm)">2</button>
+                                <button class="lay-btn text-[#76716a] text-[0.72rem] font-bold w-[26px] h-6 flex items-center justify-center rounded-md cursor-pointer transition-all hover:text-[#191816]" data-n="1" title="1 per page (150×182mm)">1</button>
+                            </div>
+                            <button class="text-btn cut-toggle inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#76716a] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:text-[#191816] hover:bg-black/5 transition-all" id="cutMarksBtn" title="Show corner cut guides on A4 sheet">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+                                Cut Guides
+                            </button>
+                            <button class="text-btn inline-flex items-center gap-[5px] text-[0.76rem] font-semibold text-[#76716a] py-[5px] px-[9px] rounded-[7px] cursor-pointer border border-transparent hover:text-[#191816] hover:bg-black/5 transition-all" id="scrapbookBtn" title="Toggle organic scrapbook tilt on A4 sheet">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="14" height="17" rx="2" transform="rotate(-6 11 12.5)"/></svg>
+                                Tilt
+                            </button>
+                        </div>
+                        <div class="bar-right flex items-center gap-1.5 flex-wrap">
+                            <button class="btn btn-outline btn-sm inline-flex items-center justify-center gap-1.5 py-[7px] px-3.5 text-[0.78rem] font-semibold rounded-lg cursor-pointer bg-white text-[#191816] border-[1.5px] border-[#e4dfd6] hover:border-[#c7c0b5] hover:bg-[#faf8f4] hover:-translate-y-px hover:shadow-sm transition-all whitespace-nowrap" id="downloadBtn">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download PNG
+                            </button>
+                            <button class="btn btn-dark btn-sm inline-flex items-center justify-center gap-1.5 py-[7px] px-3.5 text-[0.78rem] font-semibold rounded-lg cursor-pointer bg-[#191816] text-white shadow-sm hover:bg-[#2e2c29] hover:-translate-y-px hover:shadow-md active:translate-y-0 transition-all whitespace-nowrap" id="printBtn">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Print A4
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pages flex flex-col items-center gap-8" id="pages"></div>
+                </section>
+            </div>
+        </main>
+
+        <footer class="footer text-center py-3.5 sm:py-4 px-6 text-[0.74rem] text-[#a8a299] border-t border-[#e4dfd6] flex flex-col gap-1 items-center">
+            <p>Private by design · Everything stays on your device</p>
+            <p class="watermark flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                <span>Designed and developed by <a href="https://github.com/akshdeepsingh7" target="_blank" rel="noopener noreferrer" class="text-[#76716a] no-underline font-semibold hover:text-[#191816] hover:underline transition-colors">Akshdeep Singh</a></span>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/akshdeepsingh7/Polaroid" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[#76716a] no-underline font-semibold hover:text-[#191816] hover:underline transition-colors">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+                    <span>GitHub</span>
+                </a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- Context Menu -->
+    <div class="context-menu hidden fixed z-[10000] w-[178px] bg-white/94 backdrop-blur-xl border border-black/8 rounded-xl p-1.5 shadow-2xl origin-top-left" id="contextMenu" role="menu">
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxEdit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4z"/></svg>
+            <span>Edit Photo</span>
+        </button>
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxRotate">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Rotate 90°</span>
+        </button>
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxDuplicate">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Duplicate</span>
+        </button>
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxMoveLeft">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Move Left</span>
+        </button>
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxMoveRight">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            <span>Move Right</span>
+        </button>
+        <button class="ctx-item group flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#191816] rounded-lg cursor-pointer hover:bg-black/5 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxSave">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#76716a] group-hover:text-[#191816]"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Save Polaroid</span>
+        </button>
+        <div class="ctx-divider h-px bg-[#efebe3] my-1"></div>
+        <button class="ctx-item ctx-danger flex items-center gap-2.5 w-full text-left py-2 px-[11px] text-[0.78rem] font-medium text-[#d64545] rounded-lg cursor-pointer hover:bg-[#d64545]/8 disabled:opacity-35 disabled:cursor-not-allowed transition-colors" id="ctxDelete">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#d64545]"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>Delete</span>
+        </button>
+    </div>
+
+    <canvas id="cvs" style="display:none"></canvas>
+    <script src="app.js"></script>
+</body>
+</html>
